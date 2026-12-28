@@ -1,0 +1,67 @@
+
+name: Build ROBLA X O APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ROBLA-XO-BACKGROUND-ONLY.zip'
+      - '.github/workflows/android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Prepare web app and Capacitor
+        run: |
+          test -f ROBLA-XO-BACKGROUND-ONLY.zip || { echo 'ZIP not found'; exit 1; }
+          mkdir -p www
+          unzip -o ROBLA-XO-BACKGROUND-ONLY.zip -d www
+          test -f www/index.html
+          cat > package.json <<'JSON'
+          {
+            "name": "robla-xo-android",
+            "version": "1.0.0",
+            "private": true,
+            "scripts": {"build": "echo Ready"}
+          }
+          JSON
+          npm install @capacitor/core@6 @capacitor/android@6 @capacitor/cli@6
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.roblaxo.game",
+            "appName": "ROBLA X O",
+            "webDir": "www",
+            "bundledWebRuntime": false
+          }
+          JSON
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROBLA-XO-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
